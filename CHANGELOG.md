@@ -7,6 +7,9 @@
 - Make feature catalogs per profile; `get`/`set` report features that the detected model does not support.
 - Add 322URX features: game and pro mode presets, EOTF Boost HDR mode, Smart Crosshair, refresh-rate overlay, alarm clock, PiP size and position, Info On Screen, RGB LED, power button action, and Navi key assignments.
 - Omit black equalizer, response time, HDCR, and HDMI mode on the 322URX; they do not answer on firmware 24.
+- Fix `--device` on Linux: a device path given on the command line crashed with an `AttributeError`.
+- With no monitor controller connected, report a model-specific feature as unavailable on its own model instead of "not supported" on the MPG 341C.
+- Discover HID controllers once per command; profile detection hands them to the controller.
 
 ## 0.3.1 — 2026-10-12
 

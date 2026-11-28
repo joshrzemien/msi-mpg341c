@@ -71,3 +71,16 @@ def test_discovery_accepts_verified_explicit_device(tmp_path):
     )
 
     assert candidates[0].device == expected_device
+
+
+def test_discovery_accepts_the_device_as_command_line_text(tmp_path):
+    sysfs_root, dev_root, expected_device = _create_candidate(tmp_path)
+
+    candidates = discover_candidates(
+        MPG341CX,
+        requested_device=str(expected_device),
+        sysfs_root=sysfs_root,
+        dev_root=dev_root,
+    )
+
+    assert candidates[0].device == expected_device

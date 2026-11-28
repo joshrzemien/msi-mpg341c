@@ -35,13 +35,13 @@ def _property(lines: set[str], name: str) -> str | None:
 
 def discover_candidates(
     profile: MonitorProfile,
-    requested_device: Path | None = None,
+    requested_device: str | Path | None = None,
     requested_serial: str | None = None,
     sysfs_root: Path = Path("/sys/class/hidraw"),
     dev_root: Path = Path("/dev"),
 ) -> list[HidrawCandidate]:
     matches: list[HidrawCandidate] = []
-    requested_path = requested_device.resolve() if requested_device is not None else None
+    requested_path = Path(requested_device).resolve() if requested_device is not None else None
 
     for sysfs_node in sorted(sysfs_root.glob("hidraw*")):
         device_dir = _sysfs_device_dir(sysfs_node)

@@ -328,10 +328,8 @@ MPG322URX = MonitorProfile(
 PROFILES: tuple[MonitorProfile, ...] = (MPG341CX, MPG322URX)
 
 
-def parse_feature_value(
-    feature_name: str, raw_value: str, features: Mapping[str, Feature] | None = None
-) -> int:
-    feature = (features or FEATURES)[feature_name]
+def parse_feature_value(feature_name: str, raw_value: str, features: Mapping[str, Feature]) -> int:
+    feature = features[feature_name]
     if feature.choices is not None:
         normalized = raw_value.lower()
         if normalized not in feature.choices:
@@ -349,10 +347,8 @@ def parse_feature_value(
     return value
 
 
-def format_feature_value(
-    feature_name: str, value: int, features: Mapping[str, Feature] | None = None
-) -> str:
-    feature = (features or FEATURES)[feature_name]
+def format_feature_value(feature_name: str, value: int, features: Mapping[str, Feature]) -> str:
+    feature = features[feature_name]
     if feature.choices is not None:
         labels = {choice_value: label for label, choice_value in feature.choices.items()}
         label = labels.get(value)
