@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-11-29
 
 - Add the MSI MPG 322URX QD-OLED profile (HID model `126`, UART `21`, firmware `24`).
 - Select the device profile automatically from the HID report descriptor.

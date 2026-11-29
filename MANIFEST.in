@@ -1,7 +1,7 @@
 include CHANGELOG.md
 include LICENSE
 include README.md
-recursive-include contrib *.rules
+recursive-include contrib *.rules *.desktop
 recursive-include docs *.md
 
 include uv.lock
