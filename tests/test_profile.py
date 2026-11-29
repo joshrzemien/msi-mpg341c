@@ -53,30 +53,30 @@ def test_every_writable_feature_has_a_bounded_domain():
 
 
 def test_parse_enum_is_case_insensitive():
-    assert parse_feature_value("response-time", "FAST") == 1
+    assert parse_feature_value("response-time", "FAST", FEATURES) == 1
 
 
 def test_parse_rejects_unknown_enum():
     with pytest.raises(MonitorError, match="choose: normal, fast, fastest"):
-        parse_feature_value("response-time", "turbo")
+        parse_feature_value("response-time", "turbo", FEATURES)
 
 
 def test_parse_accepts_numeric_boundary_values():
-    assert parse_feature_value("brightness", "0") == 0
-    assert parse_feature_value("brightness", "100") == 100
+    assert parse_feature_value("brightness", "0", FEATURES) == 0
+    assert parse_feature_value("brightness", "100", FEATURES) == 100
 
 
 @pytest.mark.parametrize("raw", ["-1", "101"])
 def test_parse_rejects_numeric_values_outside_bounds(raw):
     with pytest.raises(MonitorError):
-        parse_feature_value("brightness", raw)
+        parse_feature_value("brightness", raw, FEATURES)
 
 
 def test_format_enum_numeric_and_input_values():
-    assert format_feature_value("response-time", 1) == "fast (1)"
-    assert format_feature_value("brightness", 43) == "43"
-    assert format_feature_value("input", 0x11) == "hdmi-1 (0x11)"
-    assert format_feature_value("osd-timeout", 20) == "20 seconds (20)"
+    assert format_feature_value("response-time", 1, FEATURES) == "fast (1)"
+    assert format_feature_value("brightness", 43, FEATURES) == "43"
+    assert format_feature_value("input", 0x11, FEATURES) == "hdmi-1 (0x11)"
+    assert format_feature_value("osd-timeout", 20, FEATURES) == "20 seconds (20)"
 
 
 def test_accepted_values_describe_cli_domain():

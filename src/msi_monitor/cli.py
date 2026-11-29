@@ -9,9 +9,8 @@ from typing import Mapping, Sequence
 from . import __version__
 from .controller import ChangeResult, Controller
 from .errors import DeviceUnavailable, MonitorError
-from .hid import discover_candidates
+from .hid import HidCandidate, discover_candidates
 from .profile import (
-    MPG341CX,
     PROFILES,
     Feature,
     MonitorProfile,
@@ -191,24 +190,38 @@ def _change_output(
     return result.exit_code
 
 
-def _detect_profile(device: str | None, serial: str | None) -> MonitorProfile:
-    """Pick the profile whose USB identity and HID descriptor match a connected monitor."""
+def _select_profile(
+    device: str | None, serial: str | None, feature: str
+) -> tuple[MonitorProfile, list[HidCandidate] | None]:
+    """Pick the connected monitor's profile, with the HID controllers found for it.
+
+    When no controller is connected, pick the first profile that has the feature, without
+    controllers: Linux DDC input works without HID, and any HID use then reports that model
+    as unavailable.
+    """
+
+    def has_feature(profile: MonitorProfile) -> bool:
+        return feature == "all" or feature in profile.features
+
     for profile in PROFILES:
         try:
-            if discover_candidates(profile, requested_device=device, requested_serial=serial):
-                return profile
+            candidates = discover_candidates(
+                profile, requested_device=device, requested_serial=serial
+            )
         except MonitorError:
             continue
-    return MPG341CX
+        if not has_feature(profile):
+            raise MonitorError(f"{feature} is not supported on the {profile.product_name}")
+        return profile, candidates
+    return next(filter(has_feature, PROFILES)), None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        profile = _detect_profile(args.device, args.serial)
-        requested = getattr(args, "feature", "all")
-        if requested != "all" and requested not in profile.features:
-            raise MonitorError(f"{requested} is not supported on the {profile.product_name}")
+        profile, candidates = _select_profile(
+            args.device, args.serial, getattr(args, "feature", "all")
+        )
         if args.command == "list":
             return _list_features(profile, args.json)
         with Controller(
@@ -217,6 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             serial=args.serial,
             ddc_bus=args.ddc_bus,
             ddc_executable=args.ddc_executable,
+            candidates=candidates,
         ) as controller:
             if args.command == "status":
                 return _show_features(controller, profile.status_features, args.json)

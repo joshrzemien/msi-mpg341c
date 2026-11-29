@@ -4,7 +4,7 @@ import time
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Sequence
 
 from .ddc import DdcTransport
 from .errors import DeviceUnavailable, MonitorError
@@ -43,6 +43,7 @@ class Controller:
         ddc_bus: int | None = None,
         ddc_executable: str | None = None,
         platform_name: str = sys.platform,
+        candidates: Sequence[HidCandidate] | None = None,
     ):
         self.profile = profile
         self.platform_name = platform_name
@@ -57,6 +58,8 @@ class Controller:
         self._hid: HidDevice | None = None
         self._candidate: HidCandidate | None = None
         self._identity_values: dict[str, int] = {}
+        # Controllers the caller already discovered for this profile; the first selection uses them.
+        self._discovered = candidates
 
     def close(self) -> None:
         if self._hid is not None:
@@ -85,11 +88,12 @@ class Controller:
         if self._hid is not None:
             return self._hid
 
-        candidates = discover_candidates(
+        candidates = self._discovered or discover_candidates(
             self.profile,
             requested_device=self.requested_device,
             requested_serial=self.requested_serial,
         )
+        self._discovered = None
         matches: list[tuple[HidCandidate, HidDevice, int, int]] = []
         failures: list[str] = []
         model_feature = self._feature("model")
