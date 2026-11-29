@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Name both supported monitors in the package description.
+
 ## 0.4.0 — 2026-11-29
 
 - Add the MSI MPG 322URX QD-OLED profile (HID model `126`, UART `21`, firmware `24`).
