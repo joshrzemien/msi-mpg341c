@@ -1,7 +1,8 @@
 """Qt desktop GUI for msi-monitor.
 
-All monitor I/O runs on one worker thread that owns the Controller, so the UI
-never blocks and HID access stays serialized.
+All monitor I/O runs on one worker thread, so the UI never blocks and HID access
+stays serialized. The worker opens the controller for one load or change at a
+time, which leaves the exclusive device lock free for the CLI in between.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import i18n
-from .cli import _detect_profile
+from .cli import _select_profile
 from .controller import Controller
 from .errors import DeviceUnavailable, MonitorError
 from .profile import Feature, MonitorProfile, format_feature_value
@@ -97,54 +98,40 @@ class Worker(QObject):
     def __init__(self, profile: MonitorProfile):
         super().__init__()
         self.profile = profile
-        self.controller: Controller | None = None
-
-    def _ctrl(self) -> Controller:
-        if self.controller is None:
-            self.controller = Controller(profile=self.profile)
-        return self.controller
 
     @Slot()
     def load_all(self) -> None:
-        try:
+        with Controller(profile=self.profile) as controller:
             for name in self.profile.features:
                 try:
-                    self.loaded.emit(name, self._ctrl().read_feature(name))
-                except DeviceUnavailable:
-                    raise
+                    self.loaded.emit(name, controller.read_feature(name))
+                except DeviceUnavailable as error:
+                    self.fatal.emit(str(error))
+                    break
                 except MonitorError as error:
                     self.loaded.emit(name, error)
                 time.sleep(0.04)
-        except DeviceUnavailable as error:
-            self.close()
-            self.fatal.emit(str(error))
         self.load_finished.emit()
 
     @Slot(str, str, bool)
     def change(self, name: str, raw: str, allow: bool) -> None:
-        try:
-            result = self._ctrl().change_feature(name, raw, allow, allow)
-        except MonitorError as error:
-            message = str(error)
-            kind = "not_applied" if "verification failed" in message else "error"
+        with Controller(profile=self.profile) as controller:
             try:
-                value = self._ctrl().read_feature(name)
-            except MonitorError:
-                value = None
-            self.changed.emit(name, value, kind, message)
-            return
+                result = controller.change_feature(name, raw, allow, allow)
+            except MonitorError as error:
+                message = str(error)
+                kind = "not_applied" if "verification failed" in message else "error"
+                try:
+                    value = controller.read_feature(name)
+                except MonitorError:
+                    value = None
+                self.changed.emit(name, value, kind, message)
+                return
         if result.outcome == "sent-unverified":
-            self.close()
             self.changed.emit(name, result.target, "unverified", "")
         else:
             value = result.verified if result.verified is not None else result.target
             self.changed.emit(name, value, "ok", "")
-
-    @Slot()
-    def close(self) -> None:
-        if self.controller is not None:
-            self.controller.close()
-            self.controller = None
 
 
 class FeatureRow(QWidget):
@@ -249,7 +236,6 @@ class FeatureRow(QWidget):
 class MainWindow(QMainWindow):
     request_load = Signal()
     request_change = Signal(str, str, bool)
-    request_close = Signal()
 
     def __init__(self, profile: MonitorProfile):
         super().__init__()
@@ -316,7 +302,6 @@ class MainWindow(QMainWindow):
         self.worker.moveToThread(self.thread)
         self.request_load.connect(self.worker.load_all)
         self.request_change.connect(self.worker.change)
-        self.request_close.connect(self.worker.close)
         self.worker.loaded.connect(self._loaded)
         self.worker.load_finished.connect(self._load_finished)
         self.worker.fatal.connect(self._fatal)
@@ -404,7 +389,6 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(message, 6000)
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        self.request_close.emit()
         self.thread.quit()
         self.thread.wait(3000)
         super().closeEvent(event)
@@ -414,7 +398,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("MSI Monitor")
     app.setDesktopFileName("msi-monitor-gui")
-    window = MainWindow(_detect_profile(None, None))
+    window = MainWindow(_select_profile(None, None, "all")[0])
     window.show()
     return app.exec()
 
