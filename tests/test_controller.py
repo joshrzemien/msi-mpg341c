@@ -1,7 +1,7 @@
 import pytest
 
 from msi_monitor.controller import Controller
-from msi_monitor.errors import DeviceUnavailable, MonitorError
+from msi_monitor.errors import DeviceUnavailable, MonitorError, VerificationFailed
 
 
 class FakeHid:
@@ -77,6 +77,14 @@ def test_hid_write_is_read_back(monkeypatch):
     assert result.outcome == "switched"
     assert result.current == 43
     assert result.verified == 44
+
+
+def test_ignored_hid_write_fails_verification(monkeypatch):
+    controller, hid, _ = _hid_controller(monkeypatch, "brightness", 43)
+    monkeypatch.setattr(hid, "send", lambda *_args: None)
+
+    with pytest.raises(VerificationFailed, match="requested 44, read back 43"):
+        controller.change_feature("brightness", "44")
 
 
 def test_ddc_input_write_is_read_back(monkeypatch):

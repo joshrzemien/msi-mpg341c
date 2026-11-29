@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 from . import i18n
 from .cli import _select_profile
 from .controller import Controller
-from .errors import DeviceUnavailable, MonitorError
+from .errors import DeviceUnavailable, MonitorError, VerificationFailed
 from .profile import Feature, MonitorProfile, format_feature_value
 
 TABS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -120,7 +120,7 @@ class Worker(QObject):
                 result = controller.change_feature(name, raw, allow, allow)
             except MonitorError as error:
                 message = str(error)
-                kind = "not_applied" if "verification failed" in message else "error"
+                kind = "not_applied" if isinstance(error, VerificationFailed) else "error"
                 try:
                     value = controller.read_feature(name)
                 except MonitorError:

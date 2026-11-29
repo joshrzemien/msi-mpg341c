@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal, Sequence
 
 from .ddc import DdcTransport
-from .errors import DeviceUnavailable, MonitorError
+from .errors import DeviceUnavailable, MonitorError, VerificationFailed
 from .hid import HidCandidate, HidDevice, discover_candidates
 from .profile import (
     MPG341CX,
@@ -244,7 +244,7 @@ class Controller:
                 "sent-unverified",
                 verification_error=str(verification_error),
             )
-        raise MonitorError(
+        raise VerificationFailed(
             f"{feature_name} verification failed: requested "
             f"{format_feature_value(feature_name, target, self.profile.features)}, read back "
             f"{format_feature_value(feature_name, verified, self.profile.features)}"
